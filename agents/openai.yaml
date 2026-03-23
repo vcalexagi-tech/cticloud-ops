@@ -1,0 +1,8 @@
+interface:
+  display_name: "CTICloud Ops"
+  short_description: "Install and run CTICloud outbound ops in OpenClaw."
+  brand_color: "#0F766E"
+  default_prompt: "Use $cticloud-ops to install CTICloud outbound tools, validate local credentials, and run task/report commands."
+
+policy:
+  allow_implicit_invocation: true

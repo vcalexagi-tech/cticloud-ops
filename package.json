@@ -1,0 +1,11 @@
+{
+  "name": "cticloud-ops-skill",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Shareable CTICloud outbound operations skill for OpenClaw/Codex",
+  "scripts": {
+    "install:local-skill": "node scripts/install_local_skill.mjs",
+    "install:openclaw": "node scripts/install_openclaw_tool.mjs",
+    "check:config": "node scripts/check_config.mjs"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "baseUrl": "https://api-1.cticloud.cn",
+  "enterpriseId": "YOUR_ENTERPRISE_ID",
+  "validateType": 2,
+  "sign": {
+    "strategy": "md5_enterprise_timestamp_token",
+    "token": "YOUR_CTICLOUD_TOKEN"
+  },
+  "defaults": {
+    "taskType": 2,
+    "description": "",
+    "ivrId": "YOUR_IVR_ID",
+    "isRepeat": 1,
+    "importTelAutoStart": 1,
+    "importName": "外呼任务",
+    "previewCno": "YOUR_PREVIEW_CNO_OPTIONAL"
+  },
+  "endpoints": {
+    "createTask": "/interface/v10/task/create",
+    "createTaskMethod": "GET",
+    "importTaskTel": "/interface/v10/task/importTaskTel",
+    "previewOutcall": "/interface/v10/previewOutcall"
+  },
+  "headers": {}
+}
