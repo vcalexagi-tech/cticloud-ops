@@ -1,11 +1,13 @@
 ---
 name: cticloud-ops
-description: "Use when the user wants CTICloud outbound calling, predictive task management, call transcripts, daily reports, or a reusable CTICloud OpenClaw/OpenAI skill package with local credential setup."
+description: "Zenava AI CTI Skills for CTICloud outbound calling, predictive task management, transcripts, reports, and reusable OpenClaw/Codex setup."
 ---
 
-# CTICloud Ops
+# Zenava AI CTI Skills
 
-This skill packages CTICloud outbound operations for OpenClaw/Codex in a reusable way.
+Zenava AI CTI Skills packages CTICloud outbound operations for OpenClaw/Codex in a reusable way.
+
+For compatibility, the internal skill id remains `cticloud-ops`.
 
 ## When to use it
 

@@ -1,6 +1,8 @@
-# CTICloud Setup
+# Zenava AI CTI Skills Setup
 
-This skill is designed to be shareable. The package does not include any live tenant credentials.
+Zenava AI CTI Skills is designed to be shareable. The package does not include any live tenant credentials.
+
+For compatibility, the internal skill id and repository directory currently remain `cticloud-ops`.
 
 ## What the user must get from CTICloud
 

@@ -1,8 +1,8 @@
 {
-  "name": "cticloud-ops-skill",
+  "name": "zenava-ai-cti-skills",
   "version": "0.1.0",
   "private": true,
-  "description": "Shareable CTICloud outbound operations skill for OpenClaw/Codex",
+  "description": "Zenava AI CTI Skills - shareable CTICloud outbound operations skill for OpenClaw/Codex",
   "scripts": {
     "install:local-skill": "node scripts/install_local_skill.mjs",
     "install:openclaw": "node scripts/install_openclaw_tool.mjs",

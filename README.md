@@ -1,6 +1,8 @@
-# CTICloud Ops Skill
+# Zenava AI CTI Skills
 
-一个可分发的 CTICloud 外呼技能包，面向 OpenClaw/Codex 本地环境。
+Zenava AI CTI Skills 是一个可分发的 CTICloud 外呼技能包，面向 OpenClaw/Codex 本地环境。
+
+为兼容现有安装脚本与目录结构，当前仓库目录仍使用 `cticloud-ops`。
 
 它支持这些能力：
 
@@ -72,6 +74,14 @@ npm run check:config
 - `今日外呼日报`
 - `任务列表`
 - `任务详情 1637237`
+
+## 品牌说明
+
+- 对外名称：`Zenava AI CTI Skills`
+- 当前 skill id：`cticloud-ops`
+- 当前本地安装目录：`~/.codex/skills/cticloud-ops`
+
+这意味着已有用户无需迁移目录或改命令，只是展示名升级为 `Zenava AI CTI Skills`。
 
 ## 官方文档
 

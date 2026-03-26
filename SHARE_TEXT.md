@@ -3,7 +3,7 @@
 把下面这段直接发给别人就行：
 
 ```text
-这是一个 CTICloud 外呼 skill，支持：
+这是一个 Zenava AI CTI Skills 包，支持：
 1. 外呼任务
 2. 通话总结/转写
 3. 今日外呼日报
@@ -13,6 +13,10 @@
 git clone <your-repo-url>
 cd cticloud-ops
 npm run install:local-skill
+
+说明：
+- 展示名称是 Zenava AI CTI Skills
+- 本地目录和命令暂时仍叫 cticloud-ops，方便兼容
 
 然后去 CTICloud 官方申请你自己的 API 参数，填写到：
 ~/.openclaw/cticloud.json
