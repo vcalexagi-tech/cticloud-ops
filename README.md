@@ -1,6 +1,13 @@
 # Zenava CTI AI Skills
 
-Zenava CTI AI Skills 是一个可分发的 CTICloud 外呼技能包，面向 OpenClaw/Codex 本地环境。
+Zenava CTI AI Skills 是一个面向 OpenClaw/Codex 的可分发 CTICloud 外呼技能包，帮助团队快速把预测式外呼、座席控制、通话转写、日报查询和号码变量导入能力接入本地 AI Agent。
+
+它适合这类场景：
+
+- 需要让 bot 直接发起预测式外呼任务
+- 需要按号码级传入业务变量，并支持 Excel/CSV 名单导入
+- 需要查询录音、RASR 转写、通话总结和外呼日报
+- 需要把座席上线、下线、置忙、置闲、转移等能力封装成可复用技能
 
 为兼容现有安装脚本与目录结构，当前仓库目录仍使用 `cticloud-ops`。
 
@@ -117,6 +124,10 @@ npm run check:config
 - 当前本地安装目录：`~/.codex/skills/cticloud-ops`
 
 这意味着已有用户无需迁移目录或改命令，只是展示名升级为 `Zenava CTI AI Skills`。
+
+如果你要同步更新 GitHub 仓库 About，可直接参考：
+
+- [ABOUT_TEXT.md](ABOUT_TEXT.md)
 
 ## 官方文档
 
