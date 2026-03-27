@@ -1,7 +1,9 @@
 import crypto from "node:crypto";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -16,6 +18,8 @@ const SIGN_STRATEGIES = {
   md5SortedQuerySuffixSecret: "md5_sorted_query_suffix_secret",
   md5EnterpriseTimestampToken: "md5_enterprise_timestamp_token",
 };
+const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const TASK_FILE_PARSER_PATH = path.join(SCRIPT_DIR, "parse_cticloud_task_file.py");
 
 function readConfig() {
   if (!fs.existsSync(CONFIG_PATH)) {
@@ -121,6 +125,81 @@ function buildRequestPreview({ method, url, headers, body }) {
     headers,
     body: body ?? null,
   };
+}
+
+function parseTaskTelListFromFile(args) {
+  if (!args.filePath) {
+    return null;
+  }
+
+  if (!fs.existsSync(TASK_FILE_PARSER_PATH)) {
+    throw new Error(`Spreadsheet parser not found at ${TASK_FILE_PARSER_PATH}`);
+  }
+
+  const parserArgs = [
+    TASK_FILE_PARSER_PATH,
+    "--file",
+    String(args.filePath),
+  ];
+
+  if (args.sheetName) {
+    parserArgs.push("--sheet-name", String(args.sheetName));
+  }
+  if (args.sheetIndex !== undefined && args.sheetIndex !== null) {
+    parserArgs.push("--sheet-index", String(args.sheetIndex));
+  }
+  if (args.headerRow !== undefined && args.headerRow !== null) {
+    parserArgs.push("--header-row", String(args.headerRow));
+  }
+  if (args.telColumn) {
+    parserArgs.push("--tel-column", String(args.telColumn));
+  }
+  if (args.priorityColumn) {
+    parserArgs.push("--priority-column", String(args.priorityColumn));
+  }
+  if (args.clidColumn) {
+    parserArgs.push("--clid-column", String(args.clidColumn));
+  }
+  if (args.backupTelsColumn) {
+    parserArgs.push("--backup-tels-column", String(args.backupTelsColumn));
+  }
+  if (Array.isArray(args.propertyColumns) && args.propertyColumns.length > 0) {
+    parserArgs.push("--property-columns", args.propertyColumns.map(String).join(","));
+  }
+
+  const result = spawnSync("python3", parserArgs, {
+    encoding: "utf8",
+    maxBuffer: 10 * 1024 * 1024,
+  });
+
+  if (result.error) {
+    throw new Error(`Failed to parse spreadsheet: ${result.error.message}`);
+  }
+
+  const stdout = result.stdout?.trim();
+  let parsed = null;
+  if (stdout) {
+    try {
+      parsed = JSON.parse(stdout);
+    } catch {
+      parsed = null;
+    }
+  }
+
+  if (result.status !== 0) {
+    const parserError =
+      parsed?.error ||
+      result.stderr?.trim() ||
+      stdout ||
+      `Spreadsheet parser exited with code ${result.status}`;
+    throw new Error(`Failed to parse spreadsheet: ${parserError}`);
+  }
+
+  if (!parsed?.ok || !Array.isArray(parsed.taskTelList)) {
+    throw new Error(`Spreadsheet parser returned invalid data: ${stdout || result.stderr || "<empty>"}`);
+  }
+
+  return parsed.taskTelList;
 }
 
 async function sendJsonRequest({ method, url, headers, body }) {
@@ -246,15 +325,37 @@ function buildImportTaskRequest(args, config) {
     sign,
   };
 
-  const body = {
+  const taskTelList = normalizeTaskTelList(args);
+
+  const body = pruneUndefinedFields({
     isRepeat: Number(args.isRepeat ?? config.defaults?.isRepeat ?? 1),
     name: args.name ?? config.defaults?.importName ?? "外呼任务",
     taskId: String(args.taskId),
+    fileId:
+      args.fileId === undefined || args.fileId === null || args.fileId === ""
+        ? undefined
+        : Number(args.fileId),
+    priority:
+      args.priority === undefined || args.priority === null || args.priority === ""
+        ? undefined
+        : Number(args.priority),
+    bridgeVoicePath:
+      args.bridgeVoicePath === undefined ||
+      args.bridgeVoicePath === null ||
+      args.bridgeVoicePath === ""
+        ? undefined
+        : String(args.bridgeVoicePath),
+    bridgeVoiceType:
+      args.bridgeVoiceType === undefined ||
+      args.bridgeVoiceType === null ||
+      args.bridgeVoiceType === ""
+        ? undefined
+        : Number(args.bridgeVoiceType),
     importTelAutoStart: Number(
       args.importTelAutoStart ?? config.defaults?.importTelAutoStart ?? 1,
     ),
-    taskTelList: (args.phones || []).map((tel) => ({ tel: String(tel) })),
-  };
+    taskTelList,
+  });
 
   const url = `${config.baseUrl.replace(/\/$/, "")}${config.endpoints?.importTaskTel ?? "/interface/v10/task/importTaskTel"}?${encodeQuery(query)}`;
   return {
@@ -266,6 +367,87 @@ function buildImportTaskRequest(args, config) {
     body,
     query,
   };
+}
+
+function pruneUndefinedFields(value) {
+  return Object.fromEntries(
+    Object.entries(value).filter(([, fieldValue]) => fieldValue !== undefined && fieldValue !== null && fieldValue !== ""),
+  );
+}
+
+function pruneNestedEmptyFields(value) {
+  if (Array.isArray(value)) {
+    const normalized = value
+      .map((item) => pruneNestedEmptyFields(item))
+      .filter((item) => item !== undefined);
+    return normalized.length > 0 ? normalized : undefined;
+  }
+
+  if (value && typeof value === "object") {
+    const normalized = Object.fromEntries(
+      Object.entries(value)
+        .map(([key, item]) => [key, pruneNestedEmptyFields(item)])
+        .filter(([, item]) => item !== undefined),
+    );
+    return Object.keys(normalized).length > 0 ? normalized : undefined;
+  }
+
+  if (value === undefined || value === null || value === "") {
+    return undefined;
+  }
+
+  return value;
+}
+
+function normalizeTaskTelEntry(entry) {
+  if (typeof entry === "string" || typeof entry === "number") {
+    return { tel: String(entry) };
+  }
+  if (!entry || typeof entry !== "object") {
+    throw new Error(`Invalid taskTelList entry: ${JSON.stringify(entry)}`);
+  }
+
+  const propertyObject =
+    entry.property && typeof entry.property === "object"
+      ? pruneNestedEmptyFields(entry.property)
+      : undefined;
+  const propertyValue = propertyObject ? JSON.stringify(propertyObject) : entry.property;
+
+  if (entry.tel === undefined || entry.tel === null || entry.tel === "") {
+    throw new Error(`Each taskTelList entry requires tel: ${JSON.stringify(entry)}`);
+  }
+
+  return pruneUndefinedFields({
+    tel: String(entry.tel),
+    backupTels:
+      entry.backupTels === undefined || entry.backupTels === null || entry.backupTels === ""
+        ? undefined
+        : String(entry.backupTels),
+    property:
+      propertyValue === undefined || propertyValue === null || propertyValue === ""
+        ? undefined
+        : String(propertyValue),
+    priority:
+      entry.priority === undefined || entry.priority === null || entry.priority === ""
+        ? undefined
+        : Number(entry.priority),
+    clid:
+      entry.clid === undefined || entry.clid === null || entry.clid === ""
+        ? undefined
+        : String(entry.clid),
+    clidGroup:
+      entry.clidGroup === undefined || entry.clidGroup === null || entry.clidGroup === ""
+        ? undefined
+        : String(entry.clidGroup),
+  });
+}
+
+function normalizeTaskTelList(args) {
+  const source = args.taskTelList ?? args.phones ?? parseTaskTelListFromFile(args);
+  if (!Array.isArray(source) || source.length === 0) {
+    throw new Error("At least one phone/taskTelList entry or spreadsheet file is required.");
+  }
+  return source.map(normalizeTaskTelEntry);
 }
 
 function buildPreviewOutcallRequest(args, config) {
@@ -298,6 +480,125 @@ function buildPreviewOutcallRequest(args, config) {
     body: null,
     query,
   };
+}
+
+function buildSeatActionRequest(args, config, { endpoint, fields, method = "GET" }) {
+  const timestamp = String(args.timestamp || nowTimestamp());
+  const queryWithoutSign = {
+    validateType: String(args.validateType ?? config.validateType ?? 2),
+    enterpriseId: String(config.enterpriseId),
+    timestamp,
+    departmentId: args.departmentId ?? config.defaults?.departmentId ?? "",
+  };
+
+  for (const [key, value] of Object.entries(fields)) {
+    queryWithoutSign[key] = value;
+  }
+
+  const sign = buildSign({
+    query: queryWithoutSign,
+    providedSign: args.sign,
+    config,
+  });
+
+  const query = {
+    ...queryWithoutSign,
+    sign,
+  };
+
+  const url = `${config.baseUrl.replace(/\/$/, "")}${endpoint}?${encodeQuery(query)}`;
+  return {
+    method,
+    url,
+    headers: buildHeaders(config),
+    body: null,
+    query,
+  };
+}
+
+function normalizeTransferVariables(value) {
+  if (value === undefined || value === null || value === "") {
+    return undefined;
+  }
+  if (typeof value === "string") {
+    return value;
+  }
+  return JSON.stringify(value);
+}
+
+function buildAgentLoginRequest(args, config) {
+  const bindTel = String(args.bindTel ?? config.defaults?.bindTel ?? "");
+  const bindType = args.bindType ?? config.defaults?.bindType;
+  if (!bindTel) {
+    throw new Error("agent login requires bindTel, either via args.bindTel or config.defaults.bindTel");
+  }
+  if (bindType === undefined || bindType === null || bindType === "") {
+    throw new Error("agent login requires bindType, either via args.bindType or config.defaults.bindType");
+  }
+
+  return buildSeatActionRequest(args, config, {
+    endpoint: config.endpoints?.agentLogin ?? "/interface/v10/agent/login",
+    fields: {
+      cno: String(args.cno),
+      bindTel,
+      bindType: Number(bindType),
+      loginStatus: args.loginStatus ?? config.defaults?.loginStatus,
+      pauseDescription: args.pauseDescription ?? config.defaults?.pauseDescription ?? "",
+    },
+  });
+}
+
+function buildAgentLogoutRequest(args, config) {
+  return buildSeatActionRequest(args, config, {
+    endpoint: config.endpoints?.agentLogout ?? "/interface/v10/agent/logout",
+    fields: {
+      cno: String(args.cno),
+      removeBinding: args.removeBinding ?? config.defaults?.removeBinding,
+      isKickout: args.isKickout ?? config.defaults?.isKickout,
+      ignoreOffline: args.ignoreOffline ?? config.defaults?.ignoreOffline,
+    },
+  });
+}
+
+function buildAgentPauseRequest(args, config) {
+  return buildSeatActionRequest(args, config, {
+    endpoint: config.endpoints?.agentPause ?? "/interface/v10/agent/pause",
+    fields: {
+      cno: String(args.cno),
+      type: Number(args.type ?? config.defaults?.pauseType ?? 1),
+      description: String(args.description ?? config.defaults?.pauseDescription ?? ""),
+    },
+  });
+}
+
+function buildAgentUnpauseRequest(args, config) {
+  return buildSeatActionRequest(args, config, {
+    endpoint: config.endpoints?.agentUnpause ?? "/interface/v10/agent/unpause",
+    fields: {
+      cno: String(args.cno),
+    },
+  });
+}
+
+function buildAgentTransferRequest(args, config) {
+  if (!args.cno && !args.uniqueId && !args.requestUniqueId) {
+    throw new Error("agent transfer requires one of cno, uniqueId, or requestUniqueId");
+  }
+
+  return buildSeatActionRequest(args, config, {
+    endpoint: config.endpoints?.agentTransfer ?? "/interface/v10/agent/transfer",
+    fields: {
+      cno: args.cno ? String(args.cno) : undefined,
+      uniqueId: args.uniqueId ? String(args.uniqueId) : undefined,
+      requestUniqueId: args.requestUniqueId ? String(args.requestUniqueId) : undefined,
+      objectType: Number(args.objectType),
+      transferObject: String(args.transferObject),
+      transferVariables: normalizeTransferVariables(args.transferVariables),
+      transferDialSayAgent: args.transferDialSayAgent,
+      transferDialAgentHold: args.transferDialAgentHold,
+      isInvestigation: args.isInvestigation,
+    },
+  });
 }
 
 function getLocalDateString(date = new Date()) {
@@ -862,6 +1163,15 @@ const server = new McpServer({
   version: "0.1.0",
 });
 
+const taskTelEntrySchema = z.object({
+  tel: z.union([z.string().min(1), z.number()]),
+  backupTels: z.string().optional(),
+  property: z.union([z.string(), z.record(z.any())]).optional(),
+  priority: z.union([z.number().int(), z.string()]).optional(),
+  clid: z.union([z.string(), z.number()]).optional(),
+  clidGroup: z.string().optional(),
+});
+
 server.tool(
   "cticloud_create_task",
   "创建 CTICloud 外呼任务。默认读取 ~/.openclaw/cticloud.json，可用 dryRun 仅预览请求。",
@@ -904,8 +1214,22 @@ server.tool(
   {
     taskId: z.union([z.string(), z.number()]),
     name: z.string().optional(),
-    phones: z.array(z.string().min(1)).min(1),
+    phones: z.array(z.union([z.string().min(1), z.number(), taskTelEntrySchema])).optional(),
+    taskTelList: z.array(taskTelEntrySchema).optional(),
+    filePath: z.string().optional(),
+    sheetName: z.string().optional(),
+    sheetIndex: z.number().int().optional(),
+    headerRow: z.number().int().optional(),
+    telColumn: z.string().optional(),
+    priorityColumn: z.string().optional(),
+    clidColumn: z.string().optional(),
+    backupTelsColumn: z.string().optional(),
+    propertyColumns: z.array(z.string()).optional(),
+    fileId: z.union([z.string(), z.number()]).optional(),
+    priority: z.union([z.string(), z.number()]).optional(),
     isRepeat: z.number().int().optional(),
+    bridgeVoicePath: z.string().optional(),
+    bridgeVoiceType: z.union([z.string(), z.number()]).optional(),
     importTelAutoStart: z.number().int().optional(),
     validateType: z.number().int().optional(),
     timestamp: z.union([z.string(), z.number()]).optional(),
@@ -939,11 +1263,25 @@ server.tool(
   "串联创建任务和导入号码两个动作；导入时默认 importTelAutoStart=1。",
   {
     name: z.string().min(1),
-    phones: z.array(z.string().min(1)).min(1),
+    phones: z.array(z.union([z.string().min(1), z.number(), taskTelEntrySchema])).optional(),
+    taskTelList: z.array(taskTelEntrySchema).optional(),
+    filePath: z.string().optional(),
+    sheetName: z.string().optional(),
+    sheetIndex: z.number().int().optional(),
+    headerRow: z.number().int().optional(),
+    telColumn: z.string().optional(),
+    priorityColumn: z.string().optional(),
+    clidColumn: z.string().optional(),
+    backupTelsColumn: z.string().optional(),
+    propertyColumns: z.array(z.string()).optional(),
     description: z.string().optional(),
     ivrId: z.union([z.string(), z.number()]).optional(),
     type: z.number().int().optional(),
+    fileId: z.union([z.string(), z.number()]).optional(),
+    priority: z.union([z.string(), z.number()]).optional(),
     isRepeat: z.number().int().optional(),
+    bridgeVoicePath: z.string().optional(),
+    bridgeVoiceType: z.union([z.string(), z.number()]).optional(),
     importTelAutoStart: z.number().int().optional(),
     createTimestamp: z.union([z.string(), z.number()]).optional(),
     importTimestamp: z.union([z.string(), z.number()]).optional(),
@@ -971,7 +1309,21 @@ server.tool(
           taskId: "__TASK_ID_FROM_CREATE__",
           name: args.name,
           phones: args.phones,
+          taskTelList: args.taskTelList,
+          filePath: args.filePath,
+          sheetName: args.sheetName,
+          sheetIndex: args.sheetIndex,
+          headerRow: args.headerRow,
+          telColumn: args.telColumn,
+          priorityColumn: args.priorityColumn,
+          clidColumn: args.clidColumn,
+          backupTelsColumn: args.backupTelsColumn,
+          propertyColumns: args.propertyColumns,
+          fileId: args.fileId,
+          priority: args.priority,
           isRepeat: args.isRepeat,
+          bridgeVoicePath: args.bridgeVoicePath,
+          bridgeVoiceType: args.bridgeVoiceType,
           importTelAutoStart: args.importTelAutoStart,
           timestamp: args.importTimestamp,
           sign: args.importSign,
@@ -1001,7 +1353,21 @@ server.tool(
         taskId,
         name: args.name,
         phones: args.phones,
+        taskTelList: args.taskTelList,
+        filePath: args.filePath,
+        sheetName: args.sheetName,
+        sheetIndex: args.sheetIndex,
+        headerRow: args.headerRow,
+        telColumn: args.telColumn,
+        priorityColumn: args.priorityColumn,
+        clidColumn: args.clidColumn,
+        backupTelsColumn: args.backupTelsColumn,
+        propertyColumns: args.propertyColumns,
+        fileId: args.fileId,
+        priority: args.priority,
         isRepeat: args.isRepeat,
+        bridgeVoicePath: args.bridgeVoicePath,
+        bridgeVoiceType: args.bridgeVoiceType,
         importTelAutoStart: args.importTelAutoStart,
         timestamp: args.importTimestamp,
         sign: args.importSign,
@@ -1054,6 +1420,188 @@ server.tool(
     return makeTextResult({
       ok: true,
       action: "previewOutcall",
+      request: buildRequestPreview(request),
+      response,
+    });
+  },
+);
+
+server.tool(
+  "cticloud_agent_login",
+  "调用 CTICloud 座席上线接口。",
+  {
+    cno: z.string().min(1),
+    bindTel: z.union([z.string(), z.number()]).optional(),
+    bindType: z.number().int().optional(),
+    loginStatus: z.number().int().optional(),
+    pauseDescription: z.string().optional(),
+    departmentId: z.string().optional(),
+    validateType: z.number().int().optional(),
+    timestamp: z.union([z.string(), z.number()]).optional(),
+    sign: z.string().optional(),
+    dryRun: z.boolean().optional(),
+  },
+  async (args) => {
+    const config = readConfig();
+    const request = buildAgentLoginRequest(args, config);
+    if (args.dryRun) {
+      return makeTextResult({
+        ok: true,
+        dryRun: true,
+        action: "agentLogin",
+        request: buildRequestPreview(request),
+      });
+    }
+
+    const response = await sendJsonRequest(request);
+    return makeTextResult({
+      ok: true,
+      action: "agentLogin",
+      request: buildRequestPreview(request),
+      response,
+    });
+  },
+);
+
+server.tool(
+  "cticloud_agent_logout",
+  "调用 CTICloud 座席下线接口。",
+  {
+    cno: z.string().min(1),
+    removeBinding: z.number().int().optional(),
+    isKickout: z.number().int().optional(),
+    ignoreOffline: z.number().int().optional(),
+    departmentId: z.string().optional(),
+    validateType: z.number().int().optional(),
+    timestamp: z.union([z.string(), z.number()]).optional(),
+    sign: z.string().optional(),
+    dryRun: z.boolean().optional(),
+  },
+  async (args) => {
+    const config = readConfig();
+    const request = buildAgentLogoutRequest(args, config);
+    if (args.dryRun) {
+      return makeTextResult({
+        ok: true,
+        dryRun: true,
+        action: "agentLogout",
+        request: buildRequestPreview(request),
+      });
+    }
+
+    const response = await sendJsonRequest(request);
+    return makeTextResult({
+      ok: true,
+      action: "agentLogout",
+      request: buildRequestPreview(request),
+      response,
+    });
+  },
+);
+
+server.tool(
+  "cticloud_agent_pause",
+  "调用 CTICloud 座席置忙接口。",
+  {
+    cno: z.string().min(1),
+    type: z.number().int().optional(),
+    description: z.string().optional(),
+    departmentId: z.string().optional(),
+    validateType: z.number().int().optional(),
+    timestamp: z.union([z.string(), z.number()]).optional(),
+    sign: z.string().optional(),
+    dryRun: z.boolean().optional(),
+  },
+  async (args) => {
+    const config = readConfig();
+    const request = buildAgentPauseRequest(args, config);
+    if (args.dryRun) {
+      return makeTextResult({
+        ok: true,
+        dryRun: true,
+        action: "agentPause",
+        request: buildRequestPreview(request),
+      });
+    }
+
+    const response = await sendJsonRequest(request);
+    return makeTextResult({
+      ok: true,
+      action: "agentPause",
+      request: buildRequestPreview(request),
+      response,
+    });
+  },
+);
+
+server.tool(
+  "cticloud_agent_unpause",
+  "调用 CTICloud 座席置闲接口。",
+  {
+    cno: z.string().min(1),
+    departmentId: z.string().optional(),
+    validateType: z.number().int().optional(),
+    timestamp: z.union([z.string(), z.number()]).optional(),
+    sign: z.string().optional(),
+    dryRun: z.boolean().optional(),
+  },
+  async (args) => {
+    const config = readConfig();
+    const request = buildAgentUnpauseRequest(args, config);
+    if (args.dryRun) {
+      return makeTextResult({
+        ok: true,
+        dryRun: true,
+        action: "agentUnpause",
+        request: buildRequestPreview(request),
+      });
+    }
+
+    const response = await sendJsonRequest(request);
+    return makeTextResult({
+      ok: true,
+      action: "agentUnpause",
+      request: buildRequestPreview(request),
+      response,
+    });
+  },
+);
+
+server.tool(
+  "cticloud_agent_transfer",
+  "调用 CTICloud 座席转移接口。",
+  {
+    cno: z.string().optional(),
+    uniqueId: z.string().optional(),
+    requestUniqueId: z.string().optional(),
+    objectType: z.number().int(),
+    transferObject: z.union([z.string(), z.number()]),
+    transferVariables: z.union([z.string(), z.array(z.any())]).optional(),
+    transferDialSayAgent: z.number().int().optional(),
+    transferDialAgentHold: z.number().int().optional(),
+    isInvestigation: z.number().int().optional(),
+    departmentId: z.string().optional(),
+    validateType: z.number().int().optional(),
+    timestamp: z.union([z.string(), z.number()]).optional(),
+    sign: z.string().optional(),
+    dryRun: z.boolean().optional(),
+  },
+  async (args) => {
+    const config = readConfig();
+    const request = buildAgentTransferRequest(args, config);
+    if (args.dryRun) {
+      return makeTextResult({
+        ok: true,
+        dryRun: true,
+        action: "agentTransfer",
+        request: buildRequestPreview(request),
+      });
+    }
+
+    const response = await sendJsonRequest(request);
+    return makeTextResult({
+      ok: true,
+      action: "agentTransfer",
       request: buildRequestPreview(request),
       response,
     });

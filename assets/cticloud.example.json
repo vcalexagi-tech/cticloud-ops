@@ -13,13 +13,23 @@
     "isRepeat": 1,
     "importTelAutoStart": 1,
     "importName": "外呼任务",
-    "previewCno": "YOUR_PREVIEW_CNO_OPTIONAL"
+    "previewCno": "YOUR_PREVIEW_CNO_OPTIONAL",
+    "bindTel": "YOUR_AGENT_BIND_TEL_OPTIONAL",
+    "bindType": 1,
+    "loginStatus": 1,
+    "pauseType": 1,
+    "pauseDescription": "忙碌"
   },
   "endpoints": {
     "createTask": "/interface/v10/task/create",
     "createTaskMethod": "GET",
     "importTaskTel": "/interface/v10/task/importTaskTel",
-    "previewOutcall": "/interface/v10/previewOutcall"
+    "previewOutcall": "/interface/v10/previewOutcall",
+    "agentLogin": "/interface/v10/agent/login",
+    "agentLogout": "/interface/v10/agent/logout",
+    "agentPause": "/interface/v10/agent/pause",
+    "agentUnpause": "/interface/v10/agent/unpause",
+    "agentTransfer": "/interface/v10/agent/transfer"
   },
   "headers": {}
 }

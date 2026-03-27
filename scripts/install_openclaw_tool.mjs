@@ -10,10 +10,12 @@ const skillDir = path.resolve(path.dirname(scriptPath), "..");
 const openclawHome = process.env.OPENCLAW_HOME || path.join(os.homedir(), ".openclaw");
 
 const sourceServer = path.join(skillDir, "assets", "server.mjs");
+const sourceParser = path.join(skillDir, "assets", "parse_cticloud_task_file.py");
 const sourceExampleConfig = path.join(skillDir, "assets", "cticloud.example.json");
 
 const targetServerDir = path.join(openclawHome, "workspace", "tools", "cticloud-mcp");
 const targetServer = path.join(targetServerDir, "server.mjs");
+const targetParser = path.join(targetServerDir, "parse_cticloud_task_file.py");
 const targetMcporterDir = path.join(openclawHome, "workspace", "config");
 const targetMcporter = path.join(targetMcporterDir, "mcporter.json");
 const targetConfig = path.join(openclawHome, "cticloud.json");
@@ -35,6 +37,7 @@ ensureDir(targetServerDir);
 ensureDir(targetMcporterDir);
 
 const serverCopied = copyIfNeeded(sourceServer, targetServer, { overwrite: force });
+copyIfNeeded(sourceParser, targetParser, { overwrite: true });
 copyIfNeeded(sourceExampleConfig, targetExampleConfig, { overwrite: true });
 
 if (!fs.existsSync(targetConfig)) {
@@ -56,6 +59,7 @@ const summary = {
   openclawHome,
   serverCopied,
   targetServer,
+  targetParser,
   targetMcporter,
   targetConfig,
   nextSteps: [
