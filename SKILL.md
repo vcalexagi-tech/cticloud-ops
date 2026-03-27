@@ -1,11 +1,11 @@
 ---
 name: cticloud-ops
-description: "Zenava AI CTI Skills for CTICloud outbound calling, predictive task management, transcripts, reports, and reusable OpenClaw/Codex setup."
+description: "Zenava CTI AI Skills for CTICloud outbound calling, predictive task management, transcripts, reports, and reusable OpenClaw/Codex setup."
 ---
 
-# Zenava AI CTI Skills
+# Zenava CTI AI Skills
 
-Zenava AI CTI Skills packages CTICloud outbound operations for OpenClaw/Codex in a reusable way.
+Zenava CTI AI Skills packages CTICloud outbound operations for OpenClaw/Codex in a reusable way.
 
 For compatibility, the internal skill id remains `cticloud-ops`.
 
@@ -14,7 +14,7 @@ For compatibility, the internal skill id remains `cticloud-ops`.
 - The user wants to install or share CTICloud outbound calling as a reusable skill.
 - The user wants to create predictive outbound tasks, query task status, fetch recordings, or summarize calls.
 - The user wants to control agents, such as login/logout/pause/unpause/transfer.
-- The user wants a setup that works only after filling their own CTICloud credentials from the official platform.
+- The user wants a setup that works only after obtaining CTICloud credentials and config support from the Tianrun Rongtong Zenava team.
 
 ## First-run setup
 
@@ -25,10 +25,11 @@ For compatibility, the internal skill id remains `cticloud-ops`.
 3. If config is incomplete, tell the user to fill `~/.openclaw/cticloud.json` with their own CTICloud values.
 
 Do not ask the user to paste secrets into chat unless they explicitly want that. Prefer local file configuration.
+If the user does not yet have working credentials, tell them to contact the Tianrun Rongtong Zenava team for key and environment support.
 
 ## Required local config
 
-The user must obtain these from CTICloud and fill them locally:
+The user must obtain these, typically through the Tianrun Rongtong Zenava team, and fill them locally:
 
 - `baseUrl`
 - `enterpriseId`

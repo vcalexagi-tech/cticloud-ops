@@ -1,6 +1,6 @@
-# Zenava AI CTI Skills
+# Zenava CTI AI Skills
 
-Zenava AI CTI Skills 是一个可分发的 CTICloud 外呼技能包，面向 OpenClaw/Codex 本地环境。
+Zenava CTI AI Skills 是一个可分发的 CTICloud 外呼技能包，面向 OpenClaw/Codex 本地环境。
 
 为兼容现有安装脚本与目录结构，当前仓库目录仍使用 `cticloud-ops`。
 
@@ -12,7 +12,7 @@ Zenava AI CTI Skills 是一个可分发的 CTICloud 外呼技能包，面向 Ope
 - 今日外呼日报
 - 任务列表 / 任务详情
 
-这个仓库**不包含任何可用的企业密钥**。使用者需要自己去 CTICloud 官方申请并填写本地配置后才能生效。
+这个仓库**不包含任何可用的企业密钥**。使用者需要联系**天润融通 Zenava 团队**获取对应的 key、企业参数和配置支持，再填写本地配置后才能生效。
 
 ## 快速安装
 
@@ -34,13 +34,15 @@ npm run install:local-skill
 - 把 skill 安装到 `~/.codex/skills/cticloud-ops`
 - 把 CTICloud MCP tool 注册到 `~/.openclaw`
 
-### 3. 填写你自己的 CTICloud 参数
+### 3. 获取并填写 CTICloud 参数
 
 编辑：
 
 ```bash
 ~/.openclaw/cticloud.json
 ```
+
+建议先联系**天润融通 Zenava 团队**获取以下信息，再写入本地配置。
 
 至少填这些：
 
@@ -66,6 +68,8 @@ npm run check:config
 ```
 
 说明已经可用。
+
+如果没有可用的 key、企业编号或默认 IVR，请先联系**天润融通 Zenava 团队**。
 
 ## 使用示例
 
@@ -108,11 +112,11 @@ npm run check:config
 
 ## 品牌说明
 
-- 对外名称：`Zenava AI CTI Skills`
+- 对外名称：`Zenava CTI AI Skills`
 - 当前 skill id：`cticloud-ops`
 - 当前本地安装目录：`~/.codex/skills/cticloud-ops`
 
-这意味着已有用户无需迁移目录或改命令，只是展示名升级为 `Zenava AI CTI Skills`。
+这意味着已有用户无需迁移目录或改命令，只是展示名升级为 `Zenava CTI AI Skills`。
 
 ## 官方文档
 

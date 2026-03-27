@@ -1,8 +1,8 @@
 interface:
-  display_name: "Zenava AI CTI Skills"
+  display_name: "Zenava CTI AI Skills"
   short_description: "Install and run CTICloud outbound ops in OpenClaw."
   brand_color: "#0F766E"
-  default_prompt: "Use $cticloud-ops (Zenava AI CTI Skills) to install CTICloud outbound tools, validate local credentials, and run task/report commands."
+  default_prompt: "Use $cticloud-ops (Zenava CTI AI Skills) to install CTICloud outbound tools, validate local credentials, and run task/report commands."
 
 policy:
   allow_implicit_invocation: true

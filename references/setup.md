@@ -1,12 +1,12 @@
-# Zenava AI CTI Skills Setup
+# Zenava CTI AI Skills Setup
 
-Zenava AI CTI Skills is designed to be shareable. The package does not include any live tenant credentials.
+Zenava CTI AI Skills is designed to be shareable. The package does not include any live tenant credentials.
 
 For compatibility, the internal skill id and repository directory currently remain `cticloud-ops`.
 
 ## What the user must get from CTICloud
 
-Ask the user to obtain these from their own CTICloud account or implementation team:
+Ask the user to obtain these from the Tianrun Rongtong Zenava team, or from the CTICloud implementation side designated by that team:
 
 - `baseUrl`
   Example: `https://api-1.cticloud.cn`
@@ -70,3 +70,5 @@ That matches the CTICloud validation pattern used in the official docs for `vali
    - `外呼任务 13800138000`
    - `总结 13800138000`
    - `今日外呼日报`
+
+If the user does not yet have a working `baseUrl`, `enterpriseId`, `token`, or default IVR, tell them to contact the Tianrun Rongtong Zenava team first.
